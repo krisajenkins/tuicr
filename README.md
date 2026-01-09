@@ -52,6 +52,20 @@ cd /path/to/your/repo
 tuicr
 ```
 
+### Filtering Files
+
+You can optionally specify files or directories to review:
+
+```bash
+# Review only specific files
+tuicr client/README.md server/main.rs
+
+# Review all files in a directory
+tuicr src/
+
+# Mix files and directories
+tuicr TODO.md src/
+```
 ### Keybindings
 
 #### Navigation

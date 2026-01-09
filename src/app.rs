@@ -1,6 +1,7 @@
 use std::path::PathBuf;
 
 use crate::error::Result;
+use crate::filter::filter_diff_files;
 use crate::git::{RepoInfo, get_working_tree_diff};
 use crate::model::{Comment, CommentType, DiffFile, LineSide, ReviewSession};
 use crate::persistence::{find_session_for_repo, load_session};
@@ -48,6 +49,7 @@ pub struct App {
     pub repo_info: RepoInfo,
     pub session: ReviewSession,
     pub diff_files: Vec<DiffFile>,
+    pub filter_paths: Vec<PathBuf>, // Paths to filter by (if any)
 
     pub input_mode: InputMode,
     pub focused_panel: FocusedPanel,
@@ -98,9 +100,12 @@ enum CommentLocation {
 }
 
 impl App {
-    pub fn new() -> Result<Self> {
+    pub fn new(filter_paths: Vec<PathBuf>) -> Result<Self> {
         let repo_info = RepoInfo::discover()?;
-        let diff_files = get_working_tree_diff(&repo_info.repo)?;
+        let all_diff_files = get_working_tree_diff(&repo_info.repo)?;
+
+        // Apply filtering if paths were provided
+        let diff_files = filter_diff_files(all_diff_files, &filter_paths);
 
         // Try to load existing session, or create new one
         let mut session = match find_session_for_repo(&repo_info.root_path) {
@@ -134,6 +139,7 @@ impl App {
             repo_info,
             session,
             diff_files,
+            filter_paths,
             input_mode: InputMode::Normal,
             focused_panel: FocusedPanel::Diff,
             diff_view_mode: DiffViewMode::Unified,
@@ -168,7 +174,8 @@ impl App {
             prev_cursor_line.saturating_sub(start)
         };
 
-        let diff_files = get_working_tree_diff(&self.repo_info.repo)?;
+        let all_diff_files = get_working_tree_diff(&self.repo_info.repo)?;
+        let diff_files = filter_diff_files(all_diff_files, &self.filter_paths);
 
         for file in &diff_files {
             let path = file.display_path().clone();

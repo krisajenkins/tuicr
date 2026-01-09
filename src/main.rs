@@ -1,5 +1,6 @@
 mod app;
 mod error;
+mod filter;
 mod git;
 mod input;
 mod model;
@@ -8,8 +9,10 @@ mod persistence;
 mod ui;
 
 use std::io;
+use std::path::PathBuf;
 use std::time::Duration;
 
+use clap::Parser;
 use crossterm::{
     event::{
         self, Event, KeyboardEnhancementFlags, PopKeyboardEnhancementFlags,
@@ -28,7 +31,20 @@ use input::{Action, map_key_to_action};
 use output::export_to_clipboard;
 use persistence::save_session;
 
+/// Terminal UI for Code Reviews - review changes made by coding agents
+#[derive(Parser, Debug)]
+#[command(name = "tuicr")]
+#[command(version, about, long_about = None)]
+struct Args {
+    /// Files or directories to review (optional, reviews all changes if not specified)
+    #[arg(value_name = "PATH")]
+    paths: Vec<PathBuf>,
+}
+
 fn main() -> anyhow::Result<()> {
+    // Parse command-line arguments
+    let args = Args::parse();
+
     // Setup panic hook to restore terminal on panic
     let original_hook = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |panic_info| {
@@ -42,7 +58,7 @@ fn main() -> anyhow::Result<()> {
     let keyboard_enhancement_supported = matches!(supports_keyboard_enhancement(), Ok(true));
 
     // Initialize app
-    let mut app = match App::new() {
+    let mut app = match App::new(args.paths) {
         Ok(mut app) => {
             app.supports_keyboard_enhancement = keyboard_enhancement_supported;
             app
